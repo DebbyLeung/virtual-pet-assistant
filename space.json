@@ -1,0 +1,12 @@
+{
+  "description": "A virtual pet assistant space with a cute Japanese-style rabbit that replies with calendar event reminders.",
+  "entry": "client/dist/index.html",
+  "name": "Virtual Pet Assistant",
+  "runtime": "typescript",
+  "slug": "virtual-pet-assistant",
+  "targets": [
+    "mobile",
+    "desktop",
+    "widget"
+  ]
+}

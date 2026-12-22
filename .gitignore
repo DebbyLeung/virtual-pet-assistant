@@ -1,0 +1,31 @@
+# secrets / env
+.env
+.env.*
+*.env
+credentials*
+*secret*
+*.pem
+*.key
+
+# local data / databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+app.db
+blobs/
+data/
+
+# build output / caches
+node_modules/
+dist/
+.space-build/
+.bun-cache/
+.tsbuildinfo
+audits/
+*.log
+
+# local exports / previews (may contain personal data)
+exports/
+your_files/

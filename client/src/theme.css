@@ -1,0 +1,134 @@
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 14px; --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 28px;
+  --text-2xl: 24px; --text-2xl--line-height: 32px;
+  --text-3xl: 30px; --text-3xl--line-height: 36px;
+  --font-display: "Baloo 2", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  --font-body: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #fff3ec;
+  --surface: #fffaf5;
+  --text: #5b3a3a;
+  --dim: #a97c7c;
+  --border: #f6d9d2;
+  --accent: #ef7d9b;
+  --on-accent: #ffffff;
+  --pink: #f7a8b8;
+  --pink-deep: #ef7d9b;
+  --mint: #8fd6c2;
+  --butter: #ffd97a;
+  --sky: #bfe6f5;
+  --radius: 20px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #2b1d24;
+    --surface: #3a2731;
+    --text: #ffe9e4;
+    --dim: #c9a3ab;
+    --border: #553a46;
+    --accent: #f7a8b8;
+    --on-accent: #4a2432;
+    --pink: #f7a8b8;
+    --pink-deep: #f28bab;
+    --mint: #7ccbb2;
+    --butter: #ffd97a;
+    --sky: #7fb8cc;
+  }
+}
+
+body { font-family: var(--font-body); }
+
+/* Every tab hard-locks the page (iOS): no page scroll, no rubber-band.
+   Only [data-scrollable] inner containers scroll. No touch-action:none on
+   body — that would intersect and kill the inner containers' pan-y. */
+html, body { overscroll-behavior: none; }
+html.app-locked, html.app-locked body {
+  overflow: hidden;
+  height: 100%;
+  overscroll-behavior: none;
+}
+body.app-locked {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+}
+html.app-locked .hatch-space-root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+[data-scrollable="true"] {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.font-display { font-family: var(--font-display); }
+
+@keyframes hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-26px) scale(0.97, 1.04); }
+  55% { transform: translateY(0) scale(1.05, 0.92); }
+  70% { transform: translateY(-8px) scale(1, 1); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes float-heart {
+  0% { opacity: 0; transform: translateY(6px) scale(0.6) rotate(-8deg); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-72px) scale(1.15) rotate(10deg); }
+}
+@keyframes drift {
+  0% { transform: translateX(-4%); }
+  100% { transform: translateX(4%); }
+}
+@keyframes petal-fall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translateY(190px) translateX(24px) rotate(300deg); opacity: 0; }
+}
+@keyframes bubble-pop {
+  0% { transform: scale(0.92); opacity: 0.4; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.rabbit-bob { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 96%; }
+.rabbit-happy { filter: saturate(1.18) brightness(1.04); }
+.rabbit-hop { animation: hop 0.75s ease-in-out; transform-origin: 50% 95%; }
+.heart-float { animation: float-heart 1.15s ease-out forwards; }
+.cloud-drift { animation: drift 7s ease-in-out infinite alternate; }
+.petal { animation: petal-fall 6s linear infinite; }
+.bubble-pop { animation: bubble-pop 0.25s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rabbit-bob, .rabbit-hop, .cloud-drift, .petal { animation: none; }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+.title-outline {
+  text-shadow:
+    2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff,
+    1.5px 1.5px 0 #fff, -1.5px 1.5px 0 #fff, 1.5px -1.5px 0 #fff, -1.5px -1.5px 0 #fff,
+    0 4px 10px rgba(220, 110, 140, 0.35);
+}
