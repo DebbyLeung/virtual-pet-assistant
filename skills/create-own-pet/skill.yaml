@@ -1,0 +1,5 @@
+name: "create_own_pet"
+title: "Create Own Pet"
+description: "Create a virtual pet character from a photo or idea with two angles only, split into transparent layers with an occlusion registry, used when the user asks to make their own pet, a storyboard, or pet layers."
+category: "Personal planning"
+include_in_prompt: true
