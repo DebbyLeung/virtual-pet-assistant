@@ -8,7 +8,7 @@
  * the tag, so a new entry cannot compile without one.
  *
  * Occlusion tags (relative to the angle's occlusion layer — the real
- * ears/arms layer, `occl-a.png` / `occl-b.png`: FULL regions cut
+ * ears/arms layer, `occl-a.webp` / `occl-b.webp`: FULL regions cut
  * from the base rabbit's own pixels and repainted over accessories at
  * z 40 — both ears whole base-to-tip and full front paws/arms only,
  * NO chin region (user 2026-12-22: "no need 下巴" — a scarf sits over
@@ -31,11 +31,14 @@
  *                      nothing will cover it.
  *
  * Adding a new accessory (no stack/RabbitArt edits needed):
- *   1. Export one transparent PNG per angle on the shared 512x768
- *      canvas: `assets/layers/head-a-<id>.png` + `head-b-<id>.png`
- *      (or `body-a-<id>.png` + `body-b-<id>.png`), plus a closet
- *      thumbnail `assets/acc-<id>.png`. Checkerboard is preview-only;
- *      background alpha must be 0.
+ *   1. Export one transparent layer per angle on the shared 512x768
+ *      canvas: `assets/layers/head-a-<id>.webp` + `head-b-<id>.webp`
+ *      (or `body-a-<id>.webp` + `body-b-<id>.webp`), plus a closet
+ *      thumbnail `assets/acc-<id>.webp` (~200px wide). Shipped layers
+ *      are alpha WebP (quality 90, alpha_quality 100; converted from
+ *      transparent PNG in the 2026-12-22 efficiency refactor — alpha
+ *      channel and stacking verified unchanged). Checkerboard is
+ *      preview-only; background alpha must be 0.
  *   2. Add `<id>` to HeadItem / BodyItem and one registry entry below
  *      with its occlusion tag, name and thumbnail. The closet list and
  *      the render stack pick it up from the registry automatically.
@@ -50,26 +53,26 @@
  * base -> pose-under -> body -> head -> occlusion -> pose-over -> prop.
  * Full manifest + art rules: `assets-src/LAYERS.md`.
  */
-import baseA from "./assets/layers/base-a.png";
-import baseB from "./assets/layers/base-b.png";
-import headALace from "./assets/layers/head-a-lace.png";
-import headASanta from "./assets/layers/head-a-santa.png";
-import headBLace from "./assets/layers/head-b-lace.png";
-import headBSanta from "./assets/layers/head-b-santa.png";
-import bodyAScarf from "./assets/layers/body-a-scarf.png";
-import bodyACarrot from "./assets/layers/body-a-carrot.png";
-import bodyBScarf from "./assets/layers/body-b-scarf.png";
-import bodyBCarrot from "./assets/layers/body-b-carrot.png";
-import occlA from "./assets/layers/occl-a.png";
-import occlB from "./assets/layers/occl-b.png";
-import propHandB from "./assets/layers/prop-hand-b.png";
-import propPawsB from "./assets/layers/prop-paws-b.png";
-import propPawtipsB from "./assets/layers/prop-pawtips-b.png";
-import propCalendar from "./assets/layers/prop-calendar.png";
-import accSanta from "./assets/acc-santa.png";
-import accLace from "./assets/acc-lace.png";
-import accScarf from "./assets/acc-scarf.png";
-import accCarrot from "./assets/acc-carrot.png";
+import baseA from "./assets/layers/base-a.webp";
+import baseB from "./assets/layers/base-b.webp";
+import headALace from "./assets/layers/head-a-lace.webp";
+import headASanta from "./assets/layers/head-a-santa.webp";
+import headBLace from "./assets/layers/head-b-lace.webp";
+import headBSanta from "./assets/layers/head-b-santa.webp";
+import bodyAScarf from "./assets/layers/body-a-scarf.webp";
+import bodyACarrot from "./assets/layers/body-a-carrot.webp";
+import bodyBScarf from "./assets/layers/body-b-scarf.webp";
+import bodyBCarrot from "./assets/layers/body-b-carrot.webp";
+import occlA from "./assets/layers/occl-a.webp";
+import occlB from "./assets/layers/occl-b.webp";
+import propHandB from "./assets/layers/prop-hand-b.webp";
+import propPawsB from "./assets/layers/prop-paws-b.webp";
+import propPawtipsB from "./assets/layers/prop-pawtips-b.webp";
+import propCalendar from "./assets/layers/prop-calendar.webp";
+import accSanta from "./assets/acc-santa.webp";
+import accLace from "./assets/acc-lace.webp";
+import accScarf from "./assets/acc-scarf.webp";
+import accCarrot from "./assets/acc-carrot.webp";
 
 export type RabbitMood = "main" | "pet" | "reminder";
 export type RabbitAngle = "a" | "b";
@@ -84,7 +87,7 @@ export type LayerSlot =
   | "base" | "head" | "body" | "occlusion" | "pose-under" | "pose-over" | "prop";
 
 export interface TaggedLayer {
-  /** Stable layer id, e.g. "head-a-santa" (matches the PNG file name). */
+  /** Stable layer id, e.g. "head-a-santa" (matches the layer file name). */
   id: string;
   slot: LayerSlot;
   /** Accessory layers carry their tag; the occlusion layer itself is
@@ -138,7 +141,7 @@ export interface AccessoryDef<Id extends string> {
   occlusionNote: string;
   name: string;
   sub: string;
-  /** Closet thumbnail (transparent PNG). */
+  /** Closet thumbnail (transparent WebP, ~200px). */
   thumb: string;
   /** One layer per angle, shared 512x768 canvas. */
   art: Record<RabbitAngle, string>;
@@ -186,7 +189,7 @@ export const ACCESSORY_CATALOG: {
 
 /** Locked base rabbit + occlusion layer per angle. Face never drifts:
  *  only accessory/prop layers swap. Angle A front (main), Angle B true
- *  three-quarter (pet/reminder). All layers are real transparent PNGs
+ *  three-quarter (pet/reminder). All layers are real transparent alpha WebP
  *  (alpha background = 0) on a shared 512x768 canvas. */
 export const ANGLE_BASE: Record<RabbitAngle, string> = { a: baseA, b: baseB };
 export const ANGLE_OCCLUSION: Record<RabbitAngle, string> = { a: occlA, b: occlB };

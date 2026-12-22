@@ -128,7 +128,7 @@ export function RabbitArt({ hopping, happy, mood = "main", equipped = DEFAULT_EQ
 }
 
 interface Heart { id: number; left: number; emoji: string; delay: number }
-interface ShortcutResult { title: string; lines: string[]; kind: "weather" | "traffic" | "lunch" }
+interface ShortcutResult { title: string; lines: string[]; kind: "weather" | "traffic" | "lunch"; orderUrl?: string }
 
 export function App() {
   const queryClient = useQueryClient();
@@ -310,12 +310,35 @@ export function App() {
 
   const interact = useMutation({
     mutationFn: () => api.interact({ kind: "pet" }),
-    onSuccess: ({ reply }) => {
+    // Optimistic affection: bump the cached pet immediately and take the
+    // server's pet from the response — no full getState refetch per tap.
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["state"] });
+      const prev = queryClient.getQueryData<State>(["state"]);
+      if (prev) {
+        const affection = prev.pet.affection + 1;
+        queryClient.setQueryData<State>(["state"], {
+          ...prev,
+          pet: {
+            ...prev.pet,
+            affection,
+            pats: prev.pet.pats + 1,
+            level: Math.floor(affection / 20) + 1,
+          },
+        });
+      }
+      return { prev };
+    },
+    onSuccess: ({ pet, reply }) => {
+      const prev = queryClient.getQueryData<State>(["state"]);
+      if (prev) queryClient.setQueryData<State>(["state"], { ...prev, pet });
       setBubble(reply);
       celebrate("💗", "pet");
-      invalidate();
     },
-    onError: (e) => setNotice(e instanceof Error ? e.message : `${petName} got shy — try again.`),
+    onError: (e, _args, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(["state"], ctx.prev);
+      setNotice(e instanceof Error ? e.message : `${petName} got shy — try again.`);
+    },
   });
 
   const refresh = useMutation({
@@ -356,6 +379,9 @@ export function App() {
         title: kind === "weather" ? "🌦 天気" : kind === "traffic" ? "🚌 交通" : "🍚 昼食",
         lines: res.lines,
         kind,
+        // Lunch order link comes from the install's local config via
+        // the server response — no order URL is committed in the client.
+        orderUrl: "orderUrl" in res ? res.orderUrl : undefined,
       });
       celebrate(kind === "lunch" ? "🍚" : kind === "traffic" ? "🚌" : "🌦", "reminder");
       if (kind === "weather") queryClient.invalidateQueries({ queryKey: ["weather"] });
@@ -673,16 +699,16 @@ export function App() {
                 ) : (
                   <p className="mt-2 text-sm text-[var(--dim)]">情報が取れなかったよ。少し待ってね 🐰</p>
                 )}
-                {result.kind === "lunch" && (
+                {result.kind === "lunch" && result.orderUrl && (
                   <>
                     <a
-                      href="https://app.eats365pos.com/hk/tc/your-restaurant-slug/menu"
+                      href={result.orderUrl}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label="サンプル食堂 注文ページを開く"
+                      aria-label="食堂の注文ページを開く"
                       className="mt-3 flex items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 py-3 font-display text-base font-bold text-[var(--on-accent)] shadow-[0_3px_0_rgba(0,0,0,0.12)] active:translate-y-0.5"
                     >
-                      🍚 サンプル食堂 注文ページを開く ↗
+                      🍚 食堂の注文ページを開く ↗
                     </a>
                     <p className="mt-1.5 text-center text-xs font-semibold text-[var(--dim)]">
                       リンク先で自分で注文してね。{petName}は注文も支払いもしないよ 🐰

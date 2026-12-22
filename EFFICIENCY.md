@@ -1,6 +1,32 @@
-# Efficiency audit (2026-12-22, audit only — no refactor applied)
+# Efficiency audit + refactor (2026-12-22)
 
 Measured on the built Space. No personal data in this file.
+
+## Refactor applied (quick wins 1-6, no behavior/layout/look change)
+
+| Area | Before | After |
+|---|---|---|
+| Built assets total | 3.21 MB | 0.89 MB (-72%) |
+| First-open images (3 mood stacks, santa+scarf, + room) | 1.79 MB | 0.42 MB (-77%) |
+| Layer artwork (16 shipped) | 1.32 MB transparent PNG | 0.29 MB alpha WebP q90 (same 512x768, alpha identical, corner alpha 0, composite diff mean ~0.5/255) |
+| Wardrobe thumbnails (4) | 870 KB, ~500-570px | 45 KB, 200px alpha WebP |
+| Room background | 653 KB, 1024x1536 | 182 KB, 780x1170 WebP q82 |
+| JS bundle | 301 KB (93 KB gzip) | 301 KB (93 KB gzip) |
+| CSS | 67 KB | 67 KB |
+| Dead files | mochi-calendar.png + prop-hand.png (150 KB repo) | deleted |
+| Dependencies | recharts declared, zero imports | dropped |
+| Widget payload | full getState (~2 KB, 6 queries, chat/reminders/usage included) | getWidgetState: pet name/outfit + next 4 upcoming (+ next timed) + lastSync, ~0.5 KB, 3 queries |
+| Pet tap | mutation + full getState refetch (client + server invalidate) | optimistic affection/pats/level, server pet from response, no refetch |
+| Fonts | Google Fonts CSS, 2 families / 8 weights render-path | 2 families / 6 weights (Baloo 2 700/800, M PLUS Rounded 1c 400/500/700/800) |
+
+Skipped on purpose (riskier items 7-9 below): lazy mood stacks and
+App.tsx split — pose swaps stay instant, layout untouched.
+Stacking/occlusion tags, complete-item art rule, Japanese UI, pet-name
+variable, outfit sync, usage refresh button and Santa hat x0.8 are
+unchanged. Checkerboard remains preview-only; shipped layers are real
+transparent alpha WebP.
+
+## Original audit (before the refactor)
 
 ## Sizes
 

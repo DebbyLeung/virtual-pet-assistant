@@ -6,7 +6,7 @@ import { RabbitArt, DEFAULT_EQUIPPED, DEFAULT_PET_NAME } from "./App";
 
 export function Widget() {
   const size = useWidgetSize();
-  const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
+  const state = useQuery({ queryKey: ["widget-state"], queryFn: () => api.getWidgetState({}) });
   const data = state.data;
   const now = Date.now();
   const upcoming = (data?.events ?? []).filter((e) => {

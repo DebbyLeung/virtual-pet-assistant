@@ -29,3 +29,6 @@ audits/
 # local exports / previews (may contain personal data)
 exports/
 your_files/
+
+# local lunch configuration (real canteen values stay local)
+lunch.local.json

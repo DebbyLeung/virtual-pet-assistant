@@ -45,7 +45,7 @@ bun run build        # server actions + client bundle
 
 ## Configuration (placeholders to replace)
 
-Search the code for `SAMPLE` / `YOUR_` / `your-restaurant-slug`:
+Search the code for `SAMPLE` / `YOUR_`:
 
 - **Traffic** (`server/src/actions.ts`, `trafficShortcut`/`kmbLine`):
   sample MTR line/station codes (`XXX`/`YYY`), sample KMB stop id
@@ -53,9 +53,21 @@ Search the code for `SAMPLE` / `YOUR_` / `your-restaurant-slug`:
   station-name map. Put in your own stations/stop. Data sources are
   public: MTR schedule API (`rt.data.gov.hk`) and KMB ETA API
   (`data.etabus.gov.hk`).
-- **Lunch** (`lunchShortcut` + link in `client/src/App.tsx`): sample
-  Eats365 restaurant slug (`your-restaurant-slug`). View-only menu
-  reading; the app never orders or pays.
+- **Lunch** (local-only configuration — nothing about a real canteen
+  is committed): copy `lunch.local.example.json` to
+  `lunch.local.json` (gitignored; never commit your real values) and
+  load its keys as environment variables on your host, or set the
+  environment variables directly:
+  - `LUNCH_MENU_URL` — JSON endpoint returning today's menu in this
+    shape: `{ "items": [{ "name": "...", "price": "...",
+    "dishes": ["...", ...] }], "soldOut": ["...", ...] }`
+    (`price`/`dishes`/`soldOut` optional). Point it at your own
+    canteen/menu service or a small adapter you run locally.
+  - `LUNCH_ORDER_URL` — order page the 昼食 panel links out to
+    (the link is hidden until this is set).
+  - `LUNCH_CANTEEN_NAME` — display name in the rabbit's lines.
+  Unconfigured, the 昼食 pill honestly says lunch is not set up yet.
+  View-only menu reading; the app never orders or pays.
 - **Weather**: Hong Kong Observatory open data
   (`data.weather.gov.hk`, `rhrread` + `warnsum`) — no key needed;
   change the station/area in `weatherShortcut` if you are elsewhere.
@@ -71,16 +83,16 @@ Search the code for `SAMPLE` / `YOUR_` / `your-restaurant-slug`:
 
 ## Layer system (artwork)
 
-The rabbit is **transparent-PNG layers**, never per-combination
+The rabbit is **transparent alpha-WebP layers** (512x768 canvas, quality 90 / alpha_quality 100), never per-combination
 generation, so the face never drifts. Two angles share a 512×768
 canvas: Angle A (front; home/wardrobe/widget) and Angle B
 (three-quarter; pet/reminder poses). Stack, bottom → top:
 
 1. Room background (`client/src/assets/room-bg.webp`, opaque)
-2. Base rabbit (`layers/base-a.png` / `base-b.png`)
+2. Base rabbit (`layers/base-a.webp` / `base-b.webp`)
 3. Body accessory (scarf / carrot bag)
 4. Head accessory (Santa hat / lace hair band)
-5. Occlusion layer (`layers/occl-a.png` / `occl-b.png`): ear tips +
+5. Occlusion layer (`layers/occl-a.webp` / `occl-b.webp`): ear tips +
    front paw tips cut from the base rabbit's own pixels, repainted
    over accessories so ears/paws overlap a hat/scarf/strap naturally
 6. Pose props (petting hand, calendar, paw layers)
@@ -94,13 +106,14 @@ with a required occlusion tag:
   glasses/earrings)
 
 Stacking order, the wardrobe listing, and preloading all derive from
-the registry: a new accessory needs its layer PNGs (both angles), one
+the registry: a new accessory needs its layer WebPs (both angles), one
 tagged registry entry, and a server enum value — no stack surgery.
 Art rules: make the **complete perfect item first** (full Santa hat,
 no ear-shaped cutout), then let the occlusion layer overlap it; the
 back of the hat is dropped since the head hides it. Checkerboard is a
-preview background only — shipped layers are real transparent PNGs
-(background alpha = 0). Full manifest + new-accessory checklist:
+preview background only — shipped layers are real transparent alpha
+WebP (background alpha = 0). Wardrobe thumbnails are ~200px-wide
+transparent WebP; the room background is 780px-wide WebP. Full manifest + new-accessory checklist:
 `assets-src/LAYERS.md`. Regeneration scripts and source sheets live
 in `assets-src/` (Python + Pillow).
 
@@ -121,7 +134,8 @@ every surface.
 - `.gitignore` excludes env files, databases, build output, and local
   data — keep it that way if you fork this.
 
-See `EFFICIENCY.md` for a measured performance audit of this codebase.
+See `EFFICIENCY.md` for the measured performance audit and the
+2026-12-22 efficiency refactor (before/after sizes).
 
 ## Contributing
 

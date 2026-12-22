@@ -43,6 +43,9 @@ const shortcutSchema = z.object({
   ok: z.boolean(),
   reply: z.string(),
   lines: z.array(z.string()),
+  // Lunch only: order-page URL from the install's local config (never
+  // committed); empty/absent hides the order link in the client.
+  orderUrl: z.string().optional(),
 });
 
 type PetRow = typeof schema.petState.$inferSelect;
@@ -289,71 +292,70 @@ async function trafficShortcut(): Promise<z.infer<typeof shortcutSchema>> {
   };
 }
 
-function cleanDish(name: string): string {
-  return name.replace(/\s*\d{1,2}\/\d{1,2}\s*/g, " ").replace(/\s*\(Online[^)]*\)\s*/g, "").trim();
+/**
+ * Lunch is a LOCAL-ONLY configuration: nothing about a real canteen,
+ * menu endpoint or order page is committed to this repo. Each install
+ * sets these environment variables on its host (see
+ * lunch.local.example.json — copy it to the gitignored
+ * lunch.local.json and load its keys, or set the env vars directly):
+ *   LUNCH_MENU_URL     JSON endpoint for today's menu (see README)
+ *   LUNCH_ORDER_URL    order page the 昼食 panel links out to
+ *   LUNCH_CANTEEN_NAME display name used in the rabbit's lines
+ * View-only: the app reads the menu and links out; it never orders.
+ */
+function lunchConfig() {
+  return {
+    menuUrl: process.env.LUNCH_MENU_URL ?? "",
+    orderUrl: process.env.LUNCH_ORDER_URL ?? "",
+    canteenName: process.env.LUNCH_CANTEEN_NAME || "サンプル食堂",
+  };
 }
 
 async function lunchShortcut(): Promise<z.infer<typeof shortcutSchema>> {
+  const cfg = lunchConfig();
   const nowHkt = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Hong_Kong" }));
   const dow = nowHkt.getDay();
   if (dow === 0 || dow === 6) {
-    return { ok: true, reply: "ぴょん！週末は食堂お休みだよ〜 美味しいもの食べに行こう 🍚🌸", lines: ["サンプル食堂：土日は昼食メニューなし"] };
+    return { ok: true, reply: "ぴょん！週末は食堂お休みだよ〜 美味しいもの食べに行こう 🍚🌸", lines: [`${cfg.canteenName}：土日は昼食メニューなし`], orderUrl: cfg.orderUrl };
   }
-  const menuRes = await fetch("https://app.eats365pos.com/hk/tc/your-restaurant-slug/menu", {
-    headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(15000),
-  });
-  if (!menuRes.ok) throw new Error(`HTTP ${menuRes.status}`);
-  const html = await menuRes.text();
-  const token = /"requestToken":"([^"]+)"/.exec(html)?.[1];
-  if (!token) throw new Error("no token");
-  const api = "https://app.eats365pos.com/hk/web-api/";
-  const post = (path: string, body: unknown) =>
-    fetchJson(api + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", info: token, "User-Agent": "Mozilla/5.0" },
-      body: JSON.stringify(body ?? {}),
-    });
-  const data = asRecord(await post("restaurant/details/get", {}));
+  if (!cfg.menuUrl) {
+    return {
+      ok: true,
+      reply: "ぴょん… 昼食メニューはまだ設定されてないよ。READMEのローカル設定を見てね 🍚",
+      lines: ["昼食はローカル設定（LUNCH_MENU_URL / LUNCH_ORDER_URL / LUNCH_CANTEEN_NAME）で自分の食堂につないでね"],
+      orderUrl: cfg.orderUrl,
+    };
+  }
+  // Expected JSON shape (documented in README):
+  // { "items": [{ "name": "...", "price": "...", "dishes": ["...", ...] }],
+  //   "soldOut": ["...", ...] }
+  const data = asRecord(await fetchJson(cfg.menuUrl));
   const tag = `${nowHkt.getDate()}/${nowHkt.getMonth() + 1}`;
   const lines: string[] = [];
-  const soldOut: string[] = [];
-  const cats = asArray(data.categoryList).map(asRecord)
-    .filter((c) => asNum(c.status) === 0)
-    .sort((a, b) => (asNum(a.ordering) ?? 99) - (asNum(b.ordering) ?? 99));
-  for (const cat of cats) {
-    const cname = asStr(cat.categoryDisplayName);
-    if (!cname.includes("午餐") && !cname.includes("兩餸飯餐")) continue;
-    for (const p of asArray(cat.productList).map(asRecord)) {
-      const rawName = asStr(p.productDisplayName);
-      if (!rawName.includes(tag)) continue;
-      const name = cleanDish(rawName);
-      if (asNum(p.remainingQuantity) === 0) { soldOut.push(name); continue; }
-      const price = asNum(asRecord(p.unitPrice).TAKEOUT);
-      lines.push(`🍚 ${name}${price !== null ? ` — $${Math.trunc(price)}起` : ""}`);
-      if (name.includes("兩餸")) {
-        try {
-          const prod = asRecord(asRecord(asRecord(await post("restaurant/product", { id: p.productUID })).body).product);
-          const group = asArray(prod.bundledItemList).map(asRecord)[0];
-          for (const d of asArray(group?.productList).map(asRecord)) {
-            const dn = cleanDish(asStr(d.productDisplayName));
-            if (asNum(d.remainingQuantity) === 0) soldOut.push(dn);
-            else lines.push(`　・${dn}`);
-          }
-        } catch { /* dish list is best-effort */ }
-      }
+  for (const item of asArray(data.items).map(asRecord)) {
+    const name = asStr(item.name).trim();
+    if (!name) continue;
+    const price = asStr(item.price).trim();
+    lines.push(`🍚 ${name}${price ? ` — ${price}` : ""}`);
+    for (const dish of asArray(item.dishes)) {
+      const dn = asStr(dish).trim();
+      if (dn) lines.push(`　・${dn}`);
     }
   }
+  const soldOut = asArray(data.soldOut ?? data.sold_out).map(asStr).filter(Boolean);
   if (!lines.length) {
     return {
       ok: true,
       reply: "ぴょん… 今日の昼食メニューがまだ出てないよ。後でもう一回見てね 🍚",
       lines: soldOut.length ? [`売り切れ：${soldOut.join("、")}`] : [],
+      orderUrl: cfg.orderUrl,
     };
   }
   return {
     ok: true,
     reply: `ぴょん！今日（${tag}）の昼食だよ〜 🍚 ${lines[0]?.replace(/^🍚 /, "") ?? ""}。美味しそう！🥕`,
-    lines: [...lines, ...(soldOut.length ? [`売り切れ：${soldOut.join("、")}`] : []), "出典：サンプル食堂（Eats365）・見るだけ、注文はしないよ"],
+    lines: [...lines, ...(soldOut.length ? [`売り切れ：${soldOut.join("、")}`] : []), `出典：${cfg.canteenName}・見るだけ、注文はしないよ`],
+    orderUrl: cfg.orderUrl,
   };
 }
 
@@ -382,6 +384,53 @@ export const Actions = {
         lastSyncAt: syncRows[0]?.lastSyncAt ?? null,
         usage: await loadUsage(ctx),
         messages: msgs.reverse().map((m) => ({ id: m.id, role: m.role, text: m.text, createdAt: m.createdAt })),
+      };
+    },
+  }),
+
+  getWidgetState: defineAction({
+    description: "Slim widget payload: pet name/outfit, next 4 upcoming events, and last calendar sync time.",
+    request: z.object({}),
+    response: z.object({
+      pet: z.object({
+        name: z.string(),
+        head: z.enum(["santa", "lace"]).nullable(),
+        body: z.enum(["scarf", "carrot"]).nullable(),
+      }),
+      events: z.array(z.object({
+        id: z.number(),
+        title: z.string(),
+        startIso: z.string(),
+        endIso: z.string(),
+        allDay: z.boolean(),
+      })),
+      lastSyncAt: z.number().nullable(),
+    }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const [pet, events, syncRows] = await Promise.all([
+        getPet(ctx),
+        loadEvents(ctx),
+        db.select().from(schema.syncState).where(eq(schema.syncState.id, 1)),
+      ]);
+      const now = Date.now();
+      const allUpcoming = events.filter((e) => {
+        const end = e.allDay
+          ? new Date(`${e.endIso.slice(0, 10)}T00:00:00+08:00`).getTime()
+          : new Date(e.endIso).getTime();
+        return end > now;
+      });
+      const upcoming = allUpcoming.slice(0, 4);
+      // The widget headlines the next timed event; if all-day events fill
+      // the first 4, append it so the headline never changes vs getState.
+      const nextTimed = allUpcoming.find((e) => !e.allDay);
+      if (nextTimed && !upcoming.some((e) => e.id === nextTimed.id)) upcoming.push(nextTimed);
+      return {
+        pet: { name: pet.name, head: pet.headItem ?? null, body: pet.bodyItem ?? null },
+        events: upcoming.map((e) => ({
+          id: e.id, title: e.title, startIso: e.startIso, endIso: e.endIso, allDay: e.allDay,
+        })),
+        lastSyncAt: syncRows[0]?.lastSyncAt ?? null,
       };
     },
   }),
@@ -538,7 +587,8 @@ export const Actions = {
       };
       await db.update(schema.petState).set(next).where(eq(schema.petState.id, 1));
       const reply = PET_LINES[next.pats % PET_LINES.length] ?? "ぴょん！💗";
-      ctx.invalidateQueries();
+      // No invalidateQueries: the response carries the pet, and the client
+      // updates affection optimistically — a tap must not refetch full state.
       return { pet: petOut(next), reply };
     },
   }),
@@ -612,7 +662,7 @@ export const Actions = {
   }),
 
   getLunch: defineAction({
-    description: "Today's sample canteen lunch list via the Eats365 public menu (view only, never orders); rabbit replies in Japanese.",
+    description: "Today's lunch list from the locally configured menu endpoint (view only, never orders); rabbit replies in Japanese.",
     request: z.object({}),
     response: shortcutSchema,
     async handler() {

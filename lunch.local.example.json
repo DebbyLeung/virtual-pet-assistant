@@ -1,0 +1,6 @@
+{
+  "_comment": "Local lunch configuration — copy this file to lunch.local.json (gitignored, never commit it) and load these keys as environment variables on your host, or set the environment variables directly. Placeholders only: put your own canteen's values in your local copy.",
+  "LUNCH_MENU_URL": "https://example.com/your-canteen/today-menu.json",
+  "LUNCH_ORDER_URL": "https://example.com/your-canteen/order",
+  "LUNCH_CANTEEN_NAME": "サンプル食堂"
+}
