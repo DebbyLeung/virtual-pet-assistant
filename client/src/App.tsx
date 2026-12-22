@@ -128,7 +128,7 @@ export function RabbitArt({ hopping, happy, mood = "main", equipped = DEFAULT_EQ
 }
 
 interface Heart { id: number; left: number; emoji: string; delay: number }
-interface ShortcutResult { title: string; lines: string[]; kind: "weather" | "traffic" | "lunch"; orderUrl?: string }
+interface ShortcutResult { title: string; lines: string[]; kind: "weather" | "traffic" | "lunch" }
 
 export function App() {
   const queryClient = useQueryClient();
@@ -228,6 +228,8 @@ export function App() {
   const [reminderText, setReminderText] = useState("");
   const [reminderWhen, setReminderWhen] = useState("");
   const [reminderError, setReminderError] = useState("");
+  const [foodDraft, setFoodDraft] = useState("");
+  const [foodError, setFoodError] = useState("");
   const heartId = useRef(0);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -369,25 +371,29 @@ export function App() {
   });
 
   const shortcut = useMutation({
-    mutationFn: async (kind: "weather" | "traffic" | "lunch") =>
-      kind === "weather" ? await api.getWeather({})
-        : kind === "traffic" ? await api.getTraffic({})
-        : await api.getLunch({}),
+    mutationFn: async (kind: "weather" | "traffic") =>
+      kind === "weather" ? await api.getWeather({}) : await api.getTraffic({}),
     onSuccess: (res, kind) => {
       setBubble(res.reply);
       setResult({
-        title: kind === "weather" ? "🌦 天気" : kind === "traffic" ? "🚌 交通" : "🍚 昼食",
+        title: kind === "weather" ? "🌦 天気" : "🚌 交通",
         lines: res.lines,
         kind,
-        // Lunch order link comes from the install's local config via
-        // the server response — no order URL is committed in the client.
-        orderUrl: "orderUrl" in res ? res.orderUrl : undefined,
       });
-      celebrate(kind === "lunch" ? "🍚" : kind === "traffic" ? "🚌" : "🌦", "reminder");
+      celebrate(kind === "traffic" ? "🚌" : "🌦", "reminder");
       if (kind === "weather") queryClient.invalidateQueries({ queryKey: ["weather"] });
     },
     onError: () => setBubble("ぴょん… 取れなかったよ。少し待って、もう一回押してね 🐰"),
   });
+
+  // Lunch is the Google Maps food search only: no menu service, no
+  // config. The pill just opens the panel with the food input.
+  function openLunch() {
+    setFoodError("");
+    setBubble("ぴょん！何が食べたい？🍚 書いてくれたら、地図でお店を探すよ〜 🗺🐰");
+    setResult({ title: "🍚 昼食", lines: [], kind: "lunch" });
+    celebrate("🍚", "reminder");
+  }
 
   const ask = useMutation({
     mutationFn: (message: string) => {
@@ -489,6 +495,18 @@ export function App() {
     if (!Number.isFinite(remindAt)) { setReminderError("日時を選んでね〜 📅"); return; }
     setReminderError("");
     addReminder.mutate({ text, remindAt });
+  }
+
+  // Public lunch feature: type a food, open a Google Maps search for it.
+  // Public Maps URL scheme — no API key, no location permission asked by
+  // the app, and the query is exactly what the user typed.
+  const foodQuery = foodDraft.trim();
+  const foodMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(foodQuery)}`;
+  function submitFoodMap(ev: FormEvent) {
+    ev.preventDefault();
+    if (!foodQuery) { setFoodError("食べたいものを書いてね〜 🍚"); return; }
+    setFoodError("");
+    window.open(foodMapsUrl, "_blank", "noopener,noreferrer");
   }
 
   function submitAsk(ev: FormEvent) {
@@ -648,8 +666,8 @@ export function App() {
                       onClick={() => shortcut.mutate("traffic")} className={shortcutBtn}>
                       🚌 交通
                     </button>
-                    <button type="button" aria-label="昼食" disabled={shortcut.isPending}
-                      onClick={() => shortcut.mutate("lunch")} className={shortcutBtn}>
+                    <button type="button" aria-label="昼食"
+                      onClick={openLunch} className={shortcutBtn}>
                       🍚 昼食
                     </button>
                   </div>
@@ -690,30 +708,42 @@ export function App() {
                   <button type="button" aria-label="閉じる" onClick={() => setResult(null)}
                     className="ml-auto rounded-full border-2 border-[var(--border)] px-3 py-0.5 text-sm font-bold">✕</button>
                 </div>
+                {result.kind === "lunch" && (
+                  <form onSubmit={submitFoodMap} className="mt-3 rounded-2xl bg-[var(--bg)] p-3">
+                    <label htmlFor="food-map-input" className="font-display text-sm font-bold">🗺 食べたいものをお店で探す</label>
+                    <div className="mt-2 flex gap-2">
+                      <input id="food-map-input" value={foodDraft} maxLength={80}
+                        onChange={(e) => { setFoodDraft(e.target.value); setFoodError(""); }}
+                        placeholder="例：ラーメン、寿司、ramen"
+                        aria-label="食べたいもの"
+                        className="min-w-0 flex-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-2.5" />
+                      <a
+                        href={foodQuery ? foodMapsUrl : undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                        role="button"
+                        aria-label="Googleマップで探す"
+                        onClick={(e) => {
+                          if (!foodQuery) { e.preventDefault(); setFoodError("食べたいものを書いてね〜 🍚"); }
+                          else setFoodError("");
+                        }}
+                        className="flex shrink-0 items-center rounded-full bg-[var(--mint)] px-4 py-2.5 font-display text-sm font-bold text-[#14532d] shadow-[0_3px_0_rgba(0,0,0,0.12)] active:translate-y-0.5"
+                      >
+                        地図で探す ↗
+                      </a>
+                    </div>
+                    {foodError && <p role="alert" className="mt-1.5 text-sm font-semibold text-[var(--pink-deep)]">{foodError}</p>}
+                    <p className="mt-1.5 text-xs font-semibold text-[var(--dim)]">Googleマップで、書いた食べ物のお店を探すよ 🐰</p>
+                  </form>
+                )}
                 {result.lines.length ? (
                   <ul className="mt-2 flex flex-col gap-1.5">
                     {result.lines.map((l, i) => (
                       <li key={i} className="rounded-xl bg-[var(--bg)] px-3 py-2 text-[15px] font-medium">{l}</li>
                     ))}
                   </ul>
-                ) : (
+                ) : result.kind === "lunch" ? null : (
                   <p className="mt-2 text-sm text-[var(--dim)]">情報が取れなかったよ。少し待ってね 🐰</p>
-                )}
-                {result.kind === "lunch" && result.orderUrl && (
-                  <>
-                    <a
-                      href={result.orderUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="食堂の注文ページを開く"
-                      className="mt-3 flex items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 py-3 font-display text-base font-bold text-[var(--on-accent)] shadow-[0_3px_0_rgba(0,0,0,0.12)] active:translate-y-0.5"
-                    >
-                      🍚 食堂の注文ページを開く ↗
-                    </a>
-                    <p className="mt-1.5 text-center text-xs font-semibold text-[var(--dim)]">
-                      リンク先で自分で注文してね。{petName}は注文も支払いもしないよ 🐰
-                    </p>
-                  </>
                 )}
                 {result.kind === "traffic" && (
                   <p className="mt-2.5 rounded-xl bg-[var(--bg)] px-3 py-2 text-sm font-semibold text-[var(--dim)]">

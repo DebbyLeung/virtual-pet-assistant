@@ -82,8 +82,7 @@ thumb 158 KB.
   (calendar 15/35 s; usage 10/25/45 s) while the agent task runs.
 - Live payloads measured: weather `rhrread` 2.9 KB + `warnsum` ~0 KB
   per check; one MTR station schedule 0.6 KB (traffic = 2 stations +
-  1 KMB stop, parallel); lunch downloads the canteen's full menu JSON
-  server-side (largest of the shortcuts) and returns a few lines.
+  1 KMB stop, parallel); lunch is a Google Maps food-search link (no download).
   All shortcut responses to the client are <2 KB of text lines.
 - Calendar/usage refresh = one agent task each (token cost, not
   bandwidth) — button-only, deduped by key. Chat (`askRabbit`) = one

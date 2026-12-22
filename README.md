@@ -53,21 +53,14 @@ Search the code for `SAMPLE` / `YOUR_`:
   station-name map. Put in your own stations/stop. Data sources are
   public: MTR schedule API (`rt.data.gov.hk`) and KMB ETA API
   (`data.etabus.gov.hk`).
-- **Lunch** (local-only configuration — nothing about a real canteen
-  is committed): copy `lunch.local.example.json` to
-  `lunch.local.json` (gitignored; never commit your real values) and
-  load its keys as environment variables on your host, or set the
-  environment variables directly:
-  - `LUNCH_MENU_URL` — JSON endpoint returning today's menu in this
-    shape: `{ "items": [{ "name": "...", "price": "...",
-    "dishes": ["...", ...] }], "soldOut": ["...", ...] }`
-    (`price`/`dishes`/`soldOut` optional). Point it at your own
-    canteen/menu service or a small adapter you run locally.
-  - `LUNCH_ORDER_URL` — order page the 昼食 panel links out to
-    (the link is hidden until this is set).
-  - `LUNCH_CANTEEN_NAME` — display name in the rabbit's lines.
-  Unconfigured, the 昼食 pill honestly says lunch is not set up yet.
-  View-only menu reading; the app never orders or pays.
+- **Lunch**: no configuration and no menu service. In the 昼食 panel
+  the user types a food (e.g. ラーメン / ramen) and taps 地図で探す，
+  which opens a Google Maps search for exactly that text via the
+  public Maps URL scheme
+  (`https://www.google.com/maps/search/?api=1&query=<url-encoded food>`).
+  No API key, no location permission asked by the app, and no place
+  names are baked in. Empty input just prompts in Japanese and opens
+  nothing. The app never orders or pays.
 - **Weather**: Hong Kong Observatory open data
   (`data.weather.gov.hk`, `rhrread` + `warnsum`) — no key needed;
   change the station/area in `weatherShortcut` if you are elsewhere.
@@ -128,7 +121,8 @@ every surface.
 - Stored tables: pet state, calendar snapshot (rolling 7 days), sync
   state, user reminders, chat messages, usage snapshot. All start
   empty/sample in this export.
-- Live reads are public APIs only (weather/traffic/lunch above);
+- Live reads are public APIs only (weather/traffic above); lunch
+  only opens the Google Maps search link described above;
   calendar and usage go through the user's own agent on demand
   (button press), never silently.
 - `.gitignore` excludes env files, databases, build output, and local

@@ -43,9 +43,6 @@ const shortcutSchema = z.object({
   ok: z.boolean(),
   reply: z.string(),
   lines: z.array(z.string()),
-  // Lunch only: order-page URL from the install's local config (never
-  // committed); empty/absent hides the order link in the client.
-  orderUrl: z.string().optional(),
 });
 
 type PetRow = typeof schema.petState.$inferSelect;
@@ -289,73 +286,6 @@ async function trafficShortcut(): Promise<z.infer<typeof shortcutSchema>> {
     ok: true,
     reply: `ぴょん！交通のお知らせだよ〜 🚇 ${lines[0] ?? ""}。気をつけて行ってらっしゃい！🌸`,
     lines: [...lines, "出典：MTR・KMB 公開データ（リアルタイム）"],
-  };
-}
-
-/**
- * Lunch is a LOCAL-ONLY configuration: nothing about a real canteen,
- * menu endpoint or order page is committed to this repo. Each install
- * sets these environment variables on its host (see
- * lunch.local.example.json — copy it to the gitignored
- * lunch.local.json and load its keys, or set the env vars directly):
- *   LUNCH_MENU_URL     JSON endpoint for today's menu (see README)
- *   LUNCH_ORDER_URL    order page the 昼食 panel links out to
- *   LUNCH_CANTEEN_NAME display name used in the rabbit's lines
- * View-only: the app reads the menu and links out; it never orders.
- */
-function lunchConfig() {
-  return {
-    menuUrl: process.env.LUNCH_MENU_URL ?? "",
-    orderUrl: process.env.LUNCH_ORDER_URL ?? "",
-    canteenName: process.env.LUNCH_CANTEEN_NAME || "サンプル食堂",
-  };
-}
-
-async function lunchShortcut(): Promise<z.infer<typeof shortcutSchema>> {
-  const cfg = lunchConfig();
-  const nowHkt = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Hong_Kong" }));
-  const dow = nowHkt.getDay();
-  if (dow === 0 || dow === 6) {
-    return { ok: true, reply: "ぴょん！週末は食堂お休みだよ〜 美味しいもの食べに行こう 🍚🌸", lines: [`${cfg.canteenName}：土日は昼食メニューなし`], orderUrl: cfg.orderUrl };
-  }
-  if (!cfg.menuUrl) {
-    return {
-      ok: true,
-      reply: "ぴょん… 昼食メニューはまだ設定されてないよ。READMEのローカル設定を見てね 🍚",
-      lines: ["昼食はローカル設定（LUNCH_MENU_URL / LUNCH_ORDER_URL / LUNCH_CANTEEN_NAME）で自分の食堂につないでね"],
-      orderUrl: cfg.orderUrl,
-    };
-  }
-  // Expected JSON shape (documented in README):
-  // { "items": [{ "name": "...", "price": "...", "dishes": ["...", ...] }],
-  //   "soldOut": ["...", ...] }
-  const data = asRecord(await fetchJson(cfg.menuUrl));
-  const tag = `${nowHkt.getDate()}/${nowHkt.getMonth() + 1}`;
-  const lines: string[] = [];
-  for (const item of asArray(data.items).map(asRecord)) {
-    const name = asStr(item.name).trim();
-    if (!name) continue;
-    const price = asStr(item.price).trim();
-    lines.push(`🍚 ${name}${price ? ` — ${price}` : ""}`);
-    for (const dish of asArray(item.dishes)) {
-      const dn = asStr(dish).trim();
-      if (dn) lines.push(`　・${dn}`);
-    }
-  }
-  const soldOut = asArray(data.soldOut ?? data.sold_out).map(asStr).filter(Boolean);
-  if (!lines.length) {
-    return {
-      ok: true,
-      reply: "ぴょん… 今日の昼食メニューがまだ出てないよ。後でもう一回見てね 🍚",
-      lines: soldOut.length ? [`売り切れ：${soldOut.join("、")}`] : [],
-      orderUrl: cfg.orderUrl,
-    };
-  }
-  return {
-    ok: true,
-    reply: `ぴょん！今日（${tag}）の昼食だよ〜 🍚 ${lines[0]?.replace(/^🍚 /, "") ?? ""}。美味しそう！🥕`,
-    lines: [...lines, ...(soldOut.length ? [`売り切れ：${soldOut.join("、")}`] : []), `出典：${cfg.canteenName}・見るだけ、注文はしないよ`],
-    orderUrl: cfg.orderUrl,
   };
 }
 
@@ -657,19 +587,6 @@ export const Actions = {
         return await trafficShortcut();
       } catch {
         return { ok: false, reply: "ぴょん… 交通情報が取れなかったよ。少し待って、もう一回押してね 🚌", lines: [] };
-      }
-    },
-  }),
-
-  getLunch: defineAction({
-    description: "Today's lunch list from the locally configured menu endpoint (view only, never orders); rabbit replies in Japanese.",
-    request: z.object({}),
-    response: shortcutSchema,
-    async handler() {
-      try {
-        return await lunchShortcut();
-      } catch {
-        return { ok: false, reply: "ぴょん… 昼食メニューが取れなかったよ。少し待って、もう一回押してね 🍚", lines: [] };
       }
     },
   }),
