@@ -1,0 +1,5 @@
+name: "create_pet_clothes"
+title: "Create Pet Clothes"
+description: "Create wardrobe clothes and accessories for a virtual pet in two angles only, split as transparent layers with occlusion tags, used when the user asks for pet clothes, outfits or accessories."
+category: "Personal planning"
+include_in_prompt: true
